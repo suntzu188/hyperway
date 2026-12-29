@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Hyperway v0.1 — Corrida Infinita</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="gameCanvas" aria-label="Hyperway"></canvas>
+
+    <!-- In-game HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-top-left">
+        <div class="hud-card score-card">
+          <div class="hud-label">PONTOS</div>
+          <div id="hudScore" class="hud-value">0</div>
+        </div>
+        <div class="hud-row">
+          <div class="hud-card mini-card">
+            <div class="hud-label">DISTANCIA</div>
+            <div id="hudDistance" class="hud-value-sm">0.00 km</div>
+          </div>
+          <div class="hud-card mini-card">
+            <div class="hud-label">RECORDE</div>
+            <div id="hudBest" class="hud-value-sm">0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-top-center">
+        <div id="comboBadge" class="combo-badge hidden">
+          <div class="combo-main">
+            <span id="comboValue">x2</span>
+            <span class="combo-text">COMBO</span>
+          </div>
+          <div class="combo-bar-track">
+            <div id="comboBarFill" class="combo-bar-fill"></div>
+          </div>
+        </div>
+        <div id="atmospherePill" class="atmosphere-pill">POR DO SOL</div>
+      </div>
+
+      <div class="hud-top-right">
+        <span class="version-badge">v0.1</span>
+        <button id="btnAudio" class="icon-btn" type="button" title="Som (M)" aria-label="Alternar som">
+          <span id="audioIcon">SOM ON</span>
+        </button>
+        <button id="btnPause" class="icon-btn" type="button" title="Pausar (P)" aria-label="Pausar jogo">
+          <span>II</span>
+        </button>
+      </div>
+
+      <div class="hud-bottom-right">
+        <div id="overdriveTag" class="overdrive-tag hidden">NITRO OVERDRIVE</div>
+        <div class="speed-card">
+          <div class="speed-row">
+            <span id="hudSpeed" class="speed-value">0</span>
+            <span class="speed-unit">KM/H</span>
+          </div>
+          <div class="nitro-wrap">
+            <div class="nitro-header">
+              <span>NITRO</span>
+              <span id="hudNitroPct">100%</span>
+            </div>
+            <div class="nitro-track">
+              <div id="hudNitroFill" class="nitro-fill"></div>
+            </div>
+          </div>
+          <div class="gear-row">
+            <span>MARCHA <strong id="hudGear">1</strong></span>
+            <span id="hudModeHint" class="mode-hint">SHIFT: NITRO</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating near-miss / bonus feed -->
+    <div id="popupLayer" class="popup-layer"></div>
+
+    <!-- Menu Overlay -->
+    <div id="menuOverlay" class="overlay">
+      <div class="menu-panel">
+        <div class="title-top">
+          <span class="version-badge hero-badge">v0.1</span>
+          <span class="tagline">ARCADE ENDLESS HIGHWAY</span>
+        </div>
+        <h1 class="game-title">HYPERWAY</h1>
+        <p class="menu-subtitle">Desvie no limite, encadeie finos e empurre o nitro até o horizonte infinito.</p>
+
+        <div class="menu-actions">
+          <button id="btnPlay" class="primary-btn" type="button">JOGAR</button>
+        </div>
+
+        <div class="controls-grid">
+          <div class="control-item">
+            <div class="key-group"><kbd>A</kbd><kbd>D</kbd> <span class="or">ou</span> <kbd>←</kbd><kbd>→</kbd></div>
+            <span>Direção</span>
+          </div>
+          <div class="control-item">
+            <div class="key-group"><kbd>W</kbd> <span class="or">/</span> <kbd>↑</kbd></div>
+            <span>Acelerar</span>
+          </div>
+          <div class="control-item">
+            <div class="key-group"><kbd>S</kbd> <span class="or">/</span> <kbd>↓</kbd></div>
+            <span>Frear</span>
+          </div>
+          <div class="control-item">
+            <div class="key-group"><kbd>SHIFT</kbd> <span class="or">/</span> <kbd>SPACE</kbd></div>
+            <span>Nitro</span>
+          </div>
+          <div class="control-item">
+            <div class="key-group"><kbd>P</kbd> <span class="or">/</span> <kbd>ESC</kbd></div>
+            <span>Pausar</span>
+          </div>
+          <div class="control-item">
+            <div class="key-group"><kbd>M</kbd></div>
+            <span>Som</span>
+          </div>
+        </div>
+
+        <div class="menu-footer">
+          <span>Melhor pontuação: <strong id="menuBestScore">0</strong></span>
+          <span>•</span>
+          <span>Melhor distância: <strong id="menuBestDist">0.00 km</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pauseOverlay" class="overlay hidden">
+      <div class="modal-panel">
+        <div class="modal-kicker">PAUSADO</div>
+        <h2 class="modal-title">HYPERWAY <span class="version-inline">v0.1</span></h2>
+        <div class="modal-actions">
+          <button id="btnResume" class="primary-btn" type="button">CONTINUAR</button>
+          <button id="btnRestartPause" class="secondary-btn" type="button">REINICIAR</button>
+          <button id="btnMenuPause" class="ghost-btn" type="button">MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameOverOverlay" class="overlay hidden">
+      <div class="modal-panel gameover-panel">
+        <div id="newRecordBadge" class="record-badge hidden">NOVO RECORDE!</div>
+        <div class="modal-kicker danger-kicker">COLISAO</div>
+        <h2 class="modal-title">FIM DE CORRIDA</h2>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="stat-label">PONTOS</span>
+            <span id="goScore" class="stat-val">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">DISTANCIA</span>
+            <span id="goDistance" class="stat-val">0.00 km</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">VEL. MAX</span>
+            <span id="goTopSpeed" class="stat-val">0 km/h</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">MAX COMBO</span>
+            <span id="goMaxCombo" class="stat-val">x1</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">FINOS</span>
+            <span id="goNearMisses" class="stat-val">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">RECORDE</span>
+            <span id="goBest" class="stat-val">0</span>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btnRestart" class="primary-btn" type="button">JOGAR NOVAMENTE</button>
+          <button id="btnMenuGo" class="ghost-btn" type="button">MENU</button>
+        </div>
+        <div class="quick-hint">Pressione <kbd>R</kbd> ou <kbd>SPACE</kbd> para reiniciar na hora</div>
+      </div>
+    </div>
+
+    <!-- Touch controls (shown only on coarse pointer devices) -->
+    <div id="touchControls" class="touch-controls hidden">
+      <div class="touch-left">
+        <button id="touchLeft" class="touch-btn" type="button" aria-label="Esquerda">◀</button>
+        <button id="touchRight" class="touch-btn" type="button" aria-label="Direita">▶</button>
+      </div>
+      <div class="touch-right">
+        <button id="touchBrake" class="touch-btn touch-brake" type="button" aria-label="Frear">FREIO</button>
+        <button id="touchNitro" class="touch-btn touch-nitro" type="button" aria-label="Nitro">NITRO</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/road.js"></script>
+  <script src="js/traffic.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
