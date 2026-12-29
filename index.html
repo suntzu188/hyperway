@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <meta name="theme-color" content="#070914">
+  <meta name="theme-color" content="#14100d">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Hyperway v0.2 — Corrida Infinita</title>
+  <title>Hyperway v0.3 — Estrada do Deserto</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -43,11 +43,15 @@
             <div id="comboBarFill" class="combo-bar-fill"></div>
           </div>
         </div>
-        <div id="atmospherePill" class="atmosphere-pill">PÔR DO SOL</div>
+        <div id="atmospherePill" class="atmosphere-pill">MANHÃ NO DESERTO</div>
       </div>
 
       <div class="hud-top-right">
-        <span class="version-badge">v0.2</span>
+        <span class="version-badge">v0.3</span>
+        <button id="btnCamera" class="icon-btn cam-btn" type="button" title="Alternar câmera (C)" aria-label="Alternar câmera">
+          <span class="cam-label">CÂM</span>
+          <span id="camModeTag" class="cam-mode-tag">3ª</span>
+        </button>
         <button id="btnAudio" class="icon-btn" type="button" title="Som (M)" aria-label="Alternar som">
           <svg id="iconAudioOn" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -74,7 +78,7 @@
       <div class="hud-bottom-right">
         <div class="hud-tags">
           <div id="draftTag" class="draft-tag hidden">VÁCUO</div>
-          <div id="overdriveTag" class="overdrive-tag hidden">NITRO OVERDRIVE</div>
+          <div id="overdriveTag" class="overdrive-tag hidden">OVERDRIVE</div>
         </div>
         <div class="speed-card">
           <div class="speed-row">
@@ -89,7 +93,7 @@
           </div>
           <div class="nitro-wrap">
             <div class="nitro-header">
-              <span>NITRO</span>
+              <span>TURBO</span>
               <span id="hudNitroPct">100%</span>
             </div>
             <div class="nitro-track">
@@ -98,7 +102,7 @@
           </div>
           <div class="gear-row">
             <span>MARCHA <strong id="hudGear">1</strong></span>
-            <span id="hudModeHint" class="mode-hint">SHIFT: NITRO</span>
+            <span id="hudModeHint" class="mode-hint">SHIFT: TURBO</span>
           </div>
         </div>
       </div>
@@ -111,14 +115,15 @@
     <div id="menuOverlay" class="overlay">
       <div class="menu-panel">
         <div class="title-top">
-          <span class="version-badge hero-badge">v0.2</span>
-          <span class="tagline">ARCADE ENDLESS HIGHWAY</span>
+          <span class="version-badge hero-badge">v0.3</span>
+          <span class="tagline">ARIZONA DESERT HIGHWAY</span>
         </div>
         <h1 class="game-title">HYPERWAY</h1>
-        <p class="menu-subtitle">Desvie no limite, encadeie finos e empurre o nitro até o horizonte infinito.</p>
+        <p class="menu-subtitle">Pegue a estrada com seu Nomad '86, curta a paisagem do Arizona e dirija no seu ritmo.</p>
 
         <div class="menu-actions">
           <button id="btnPlay" class="primary-btn" type="button">JOGAR</button>
+          <button id="btnStory" class="secondary-btn" type="button">HISTÓRIA</button>
         </div>
 
         <div class="controls-grid">
@@ -136,15 +141,15 @@
           </div>
           <div class="control-item">
             <div class="key-group"><kbd>SHIFT</kbd> <span class="or">/</span> <kbd>SPACE</kbd></div>
-            <span>Nitro</span>
+            <span>Turbo / Overdrive</span>
           </div>
           <div class="control-item">
-            <div class="key-group"><kbd>P</kbd> <span class="or">/</span> <kbd>ESC</kbd></div>
-            <span>Pausar</span>
+            <div class="key-group"><kbd>C</kbd></div>
+            <span>Câmera (1ª / 3ª)</span>
           </div>
           <div class="control-item">
-            <div class="key-group"><kbd>M</kbd></div>
-            <span>Som</span>
+            <div class="key-group"><kbd>P</kbd> <span class="or">/</span> <kbd>M</kbd></div>
+            <span>Pausa / Som</span>
           </div>
         </div>
 
@@ -156,11 +161,92 @@
       </div>
     </div>
 
+    <!-- RPG Story Intro Overlay with Robot Ben -->
+    <div id="storyOverlay" class="overlay story-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="storySpeaker">
+      <button id="btnStorySkip" class="story-skip-btn" type="button">Pular</button>
+      <div id="storyBox" class="story-panel">
+        <div class="story-portrait-wrap" aria-hidden="true">
+          <svg class="ben-svg" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="benBg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#3c261d"/>
+                <stop offset="100%" stop-color="#191318"/>
+              </linearGradient>
+              <linearGradient id="benMetal" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#d7ccb8"/>
+                <stop offset="55%" stop-color="#a89882"/>
+                <stop offset="100%" stop-color="#766857"/>
+              </linearGradient>
+              <linearGradient id="benVisor" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#221f26"/>
+                <stop offset="100%" stop-color="#121016"/>
+              </linearGradient>
+            </defs>
+            <rect x="4" y="4" width="112" height="112" rx="18" fill="url(#benBg)" stroke="#e6a656" stroke-opacity="0.45" stroke-width="2"/>
+            <!-- Subtle desert sun behind Ben -->
+            <circle cx="92" cy="28" r="14" fill="#f3a847" fill-opacity="0.22"/>
+            <!-- Antenna -->
+            <line x1="60" y1="24" x2="60" y2="11" stroke="#b9a992" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="60" cy="10" r="4.5" fill="#ffb84d"/>
+            <circle cx="58.5" cy="8.5" r="1.5" fill="#fff4d6"/>
+            <!-- Shoulders & desert workshop scarf -->
+            <path d="M24 114 C26 94, 38 88, 60 88 C82 88, 94 94, 96 114 Z" fill="#6d5d4e"/>
+            <path d="M36 92 Q60 103 84 92 L80 104 Q60 112 40 104 Z" fill="#c45a3b"/>
+            <rect x="52" y="80" width="16" height="11" rx="3" fill="#4f463e"/>
+            <!-- Ear bolts -->
+            <rect x="20" y="48" width="8" height="20" rx="4" fill="#8b7b68"/>
+            <rect x="92" y="48" width="8" height="20" rx="4" fill="#8b7b68"/>
+            <!-- Rounded weathered robot head -->
+            <rect x="26" y="25" width="68" height="58" rx="22" fill="url(#benMetal)" stroke="#5b4e42" stroke-width="2"/>
+            <!-- Forehead specular & tiny rivet marks -->
+            <path d="M38 31 H82" stroke="#fff6e5" stroke-opacity="0.45" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="34" cy="36" r="1.6" fill="#5e5245"/>
+            <circle cx="86" cy="36" r="1.6" fill="#5e5245"/>
+            <!-- Visor -->
+            <rect x="34" y="40" width="52" height="26" rx="11" fill="url(#benVisor)" stroke="#4d443c" stroke-width="1.6"/>
+            <!-- Warm friendly amber eyes (smiling arcs / glowing pupils) -->
+            <ellipse cx="48" cy="53" rx="6.5" ry="7" fill="#ffb84d"/>
+            <ellipse cx="72" cy="53" rx="6.5" ry="7" fill="#ffb84d"/>
+            <circle cx="46.5" cy="50.5" r="2.2" fill="#fff6d8"/>
+            <circle cx="70.5" cy="50.5" r="2.2" fill="#fff6d8"/>
+            <!-- Friendly little grille smile -->
+            <path d="M51 73 Q60 77 69 73" fill="none" stroke="#4c4137" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </div>
+
+        <div class="story-content">
+          <div class="story-header">
+            <span id="storySpeaker" class="story-speaker">BEN • OFICINA ROTA 66</span>
+            <span id="storyProgress" class="story-progress">1 / 4</span>
+          </div>
+
+          <p id="storyText" class="story-text"></p>
+
+          <div id="storyKeyHandoff" class="story-key-handoff hidden">
+            <svg class="key-svg" viewBox="0 0 64 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <circle cx="14" cy="16" r="9.5" fill="#e8b85b" stroke="#8f631f" stroke-width="2"/>
+              <circle cx="12" cy="16" r="3" fill="#231a14"/>
+              <path d="M23 13.5 H56 L60 16 L56 18.5 H50 V22 H45 V18.5 H39 V21.5 H34 V18.5 H23 Z" fill="#f0c874" stroke="#8f631f" stroke-width="1.6" stroke-linejoin="round"/>
+            </svg>
+            <div class="key-info">
+              <span class="key-tag">NOMAD '86 • CHAVE RECEBIDA</span>
+              <span class="key-sub">Vel. máx. ~180 km/h • Motor revisado pelo Ben</span>
+            </div>
+          </div>
+
+          <div class="story-footer">
+            <span class="story-hint">Toque ou pressione <kbd>SPACE</kbd> / <kbd>ENTER</kbd></span>
+            <button id="btnStoryNext" class="primary-btn story-next-btn" type="button">PRÓXIMO ▶</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Pause Overlay -->
     <div id="pauseOverlay" class="overlay hidden">
       <div class="modal-panel">
         <div class="modal-kicker">PAUSADO</div>
-        <h2 class="modal-title">HYPERWAY <span class="version-inline">v0.2</span></h2>
+        <h2 class="modal-title">HYPERWAY <span class="version-inline">v0.3</span></h2>
         <div class="modal-actions">
           <button id="btnResume" class="primary-btn" type="button">CONTINUAR</button>
           <button id="btnRestartPause" class="secondary-btn" type="button">REINICIAR</button>
@@ -194,7 +280,7 @@
             <span id="goMaxCombo" class="stat-val">x1</span>
           </div>
           <div class="stat-box">
-            <span class="stat-label">FINOS</span>
+            <span class="stat-label">ULTRAPASS.</span>
             <span id="goNearMisses" class="stat-val">0</span>
           </div>
           <div class="stat-box">
@@ -219,7 +305,7 @@
       </div>
       <div class="touch-right">
         <button id="touchBrake" class="touch-btn touch-brake" type="button" aria-label="Frear">FREAR</button>
-        <button id="touchNitro" class="touch-btn touch-nitro" type="button" aria-label="Nitro">NITRO</button>
+        <button id="touchNitro" class="touch-btn touch-nitro" type="button" aria-label="Turbo">TURBO</button>
       </div>
     </div>
   </div>

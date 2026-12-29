@@ -151,38 +151,52 @@
     createPropsForSegment(idx, curve, isTunnel) {
       const props = [];
 
-      // Skip outdoor roadside props inside tunnels
+      // Skip outdoor roadside props inside canyon rock-cut tunnels
       if (isTunnel) return props;
 
-      // Overhead highway gantries every 42 segments
-      if (idx > 12 && idx % 42 === 0) {
+      // Overhead steel highway trusses with Arizona / Route 66 signage every 48 segments
+      if (idx > 14 && idx % 48 === 0) {
         props.push({ type: "gantry", side: 0, offset: 0 });
       }
 
-      // Streetlamps alternating sides every 5 segments
-      if (idx % 5 === 0) {
-        props.push({ type: "lamp", side: -1, offset: -1.16 });
-        props.push({ type: "lamp", side: 1, offset: 1.16 });
+      // Weathered wooden roadside utility poles along right shoulder every 7 segments
+      if (idx % 7 === 0) {
+        props.push({ type: "pole", side: 1, offset: 1.36 });
+      }
+
+      // Highway mile markers on left shoulder every 11 segments
+      if (idx % 11 === 3) {
+        props.push({ type: "milepost", side: -1, offset: -1.24 });
       }
 
       // Curve warning chevrons on sharper bends
       if (Math.abs(curve) > 1.35 && idx % 3 === 0) {
         const outerSide = curve > 0 ? -1 : 1;
-        props.push({ type: "chevron", side: outerSide, offset: outerSide * 1.14, dir: curve > 0 ? 1 : -1 });
+        props.push({ type: "chevron", side: outerSide, offset: outerSide * 1.15, dir: curve > 0 ? 1 : -1 });
       }
 
-      // Stylized roadside palms/pylons for strong speed parallax
-      if (idx % 4 === 1) {
-        const dist = 1.48 + ((idx * 17) % 10) * 0.08;
-        props.push({ type: "tree", side: -1, offset: -dist });
-        props.push({ type: "tree", side: 1, offset: dist + 0.08 });
+      // Authentic Arizona Saguaro cacti at varied desert distances
+      if (idx % 5 === 1) {
+        const distL = 1.54 + ((idx * 17) % 11) * 0.10;
+        props.push({ type: "cactus", side: -1, offset: -distL, variant: idx % 3 });
+      }
+      if (idx % 6 === 4) {
+        const distR = 1.62 + ((idx * 23) % 10) * 0.11;
+        props.push({ type: "cactus", side: 1, offset: distR, variant: (idx + 1) % 3 });
       }
 
-      // Distant glowing billboards occasionally (4 distinct arcade sign variants)
-      if (idx > 18 && idx % 29 === 0) {
-        const side = (idx % 58 === 0) ? -1 : 1;
-        const variant = Math.floor(idx / 29) % 4;
-        props.push({ type: "billboard", side, offset: side * 1.56, variant });
+      // Desert sagebrush & red sandstone boulders for grounded roadside parallax
+      if (idx % 3 === 0) {
+        const side = (idx % 6 === 0) ? -1 : 1;
+        const dist = 1.32 + ((idx * 13) % 9) * 0.09;
+        props.push({ type: (idx % 9 === 0) ? "rock" : "scrub", side, offset: side * dist, variant: idx % 3 });
+      }
+
+      // Realistic Arizona / Route 66 highway signs (4 variants)
+      if (idx > 16 && idx % 26 === 0) {
+        const side = (idx % 52 === 0) ? -1 : 1;
+        const variant = Math.floor(idx / 26) % 4;
+        props.push({ type: "sign", side, offset: side * 1.38, variant });
       }
 
       return props;
@@ -270,10 +284,11 @@
         sunY: lerp(a.sunY, b.sunY, st),
         sunSize: lerp(a.sunSize, b.sunSize, st),
         stars: lerp(a.stars, b.stars, st),
+        cloudAlpha: lerp(a.cloudAlpha, b.cloudAlpha, st),
         mountainFar: lerpColor(a.mountainFar, b.mountainFar, st),
         mountainNear: lerpColor(a.mountainNear, b.mountainNear, st),
-        cityColor: lerpColor(a.cityColor, b.cityColor, st),
-        cityWindow: lerpColor(a.cityWindow, b.cityWindow, st),
+        mesaColor: lerpColor(a.mesaColor, b.mesaColor, st),
+        mesaHighlight: lerpColor(a.mesaHighlight, b.mesaHighlight, st),
         fog: lerpColor(a.fog, b.fog, st),
         roadLight: lerpColor(a.roadLight, b.roadLight, st),
         roadDark: lerpColor(a.roadDark, b.roadDark, st),
@@ -282,6 +297,7 @@
         rumbleLight: lerpColor(a.rumbleLight, b.rumbleLight, st),
         rumbleDark: lerpColor(a.rumbleDark, b.rumbleDark, st),
         laneLine: lerpColor(a.laneLine, b.laneLine, st),
+        centerLine: lerpColor(a.centerLine, b.centerLine, st),
         lampLight: lerp(a.lampLight, b.lampLight, st),
         headlightAlpha: lerp(a.headlightAlpha, b.headlightAlpha, st)
       };

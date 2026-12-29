@@ -8,7 +8,16 @@
 
   const STORAGE_KEY_SCORE = "hyperway_best_score_v1";
   const STORAGE_KEY_DIST = "hyperway_best_dist_v1";
+  const STORAGE_KEY_INTRO = "hyperway_intro_seen_v03";
+  const STORAGE_KEY_CAMERA = "hyperway_camera_mode_v03";
   const MAX_PARTICLES = 220;
+
+  const STORY_LINES = [
+    "E aí, viajante! Sou o Ben, cuido dessa oficina na beira da estrada faz uns bons anos. O sol do Arizona hoje tá bonito demais pra ficar parado.",
+    "Terminei de revisar o seu primeiro carro: um Nomad '86. Ele não é nenhum foguete de corrida — é um clássico confiável que encosta nos 180 km/h com calma.",
+    "A rodovia lá fora não tem pressa. Curta o deserto, troque de faixa suave e use o Overdrive só quando quiser sentir o vento bater mais forte.",
+    "Pronto? Tá tudo calibrado e com o tanque cheio. Toma aqui a chave do Nomad '86 — boa viagem pela estrada!"
+  ];
 
   class Game {
     constructor() {
@@ -17,9 +26,20 @@
       this.road = new Road();
       this.traffic = new Traffic(this.road);
 
-      this.mode = "MENU"; // MENU | PLAYING | PAUSED | CRASHING | GAMEOVER
+      this.mode = "MENU"; // MENU | STORY | PLAYING | PAUSED | CRASHING | GAMEOVER
       this.time = 0;
       this.lastFrame = 0;
+
+      // Camera mode ("third" | "hood"), persisted in localStorage
+      this.cameraMode = localStorage.getItem(STORAGE_KEY_CAMERA) === "hood" ? "hood" : "third";
+
+      // RPG Story Intro state
+      this.introSeen = localStorage.getItem(STORAGE_KEY_INTRO) === "1";
+      this.storyIndex = 0;
+      this.storyCharFloat = 0;
+      this.storyLastBlipChar = 0;
+      this.storyLineDone = false;
+      this.storyLaunchAfter = true;
 
       // Crash slow-mo sequence state
       this.crashTimer = 0;
@@ -45,7 +65,7 @@
       this.playerX = 0.25;
       this.playerVelX = 0;
       this.steerAngle = 0;
-      this.speed = 3400;
+      this.speed = 3450;
       this.nitro = Config.NITRO_MAX;
       this.nitroLocked = false;
       this.isBoosting = false;
@@ -118,12 +138,21 @@
         comboValue: document.getElementById("comboValue"),
         comboBarFill: document.getElementById("comboBarFill"),
         atmospherePill: document.getElementById("atmospherePill"),
+        btnCamera: document.getElementById("btnCamera"),
+        camModeTag: document.getElementById("camModeTag"),
         iconAudioOn: document.getElementById("iconAudioOn"),
         iconAudioOff: document.getElementById("iconAudioOff"),
         iconPause: document.getElementById("iconPause"),
         iconPlay: document.getElementById("iconPlay"),
         popupLayer: document.getElementById("popupLayer"),
         menuOverlay: document.getElementById("menuOverlay"),
+        storyOverlay: document.getElementById("storyOverlay"),
+        storyBox: document.getElementById("storyBox"),
+        storyText: document.getElementById("storyText"),
+        storyProgress: document.getElementById("storyProgress"),
+        storyKeyHandoff: document.getElementById("storyKeyHandoff"),
+        btnStoryNext: document.getElementById("btnStoryNext"),
+        btnStorySkip: document.getElementById("btnStorySkip"),
         pauseOverlay: document.getElementById("pauseOverlay"),
         gameOverOverlay: document.getElementById("gameOverOverlay"),
         menuBestScore: document.getElementById("menuBestScore"),
@@ -139,6 +168,7 @@
       };
 
       this.bindEvents();
+      this.syncCameraUI();
       this.updateMenuRecords();
       this.resetWorld(true);
 
@@ -182,6 +212,19 @@
         }
         Audio.init();
 
+        if (this.mode === "STORY") {
+          if (!e.repeat) {
+            if (e.code === "Space" || e.code === "Enter") {
+              this.advanceStory();
+            } else if (e.code === "Escape") {
+              this.finishStory();
+            } else if (e.code === "KeyM") {
+              this.toggleAudio();
+            }
+          }
+          return;
+        }
+
         switch (e.code) {
           case "ArrowLeft":
           case "KeyA":
@@ -204,15 +247,23 @@
             this.keys.shiftNitro = true;
             break;
           case "Space":
-            if (this.mode === "MENU" || this.mode === "GAMEOVER") {
+            if (this.mode === "MENU") {
+              if (!e.repeat) this.handlePlayClick();
+            } else if (this.mode === "GAMEOVER") {
               if (!e.repeat) this.startGame();
             } else {
               this.keys.spaceNitro = true;
             }
             break;
           case "Enter":
-            if (!e.repeat && (this.mode === "MENU" || this.mode === "GAMEOVER")) {
-              this.startGame();
+            if (!e.repeat) {
+              if (this.mode === "MENU") this.handlePlayClick();
+              else if (this.mode === "GAMEOVER") this.startGame();
+            }
+            break;
+          case "KeyC":
+            if (!e.repeat && (this.mode === "PLAYING" || this.mode === "PAUSED" || this.mode === "MENU")) {
+              this.toggleCamera();
             }
             break;
           case "KeyP":
@@ -263,7 +314,29 @@
 
       document.getElementById("btnPlay").addEventListener("click", () => {
         Audio.init();
-        this.startGame();
+        this.handlePlayClick();
+      });
+      document.getElementById("btnStory").addEventListener("click", () => {
+        Audio.init();
+        this.openStory(true);
+      });
+      this.ui.btnStorySkip.addEventListener("click", (e) => {
+        e.stopPropagation();
+        Audio.init();
+        this.finishStory();
+      });
+      this.ui.btnStoryNext.addEventListener("click", (e) => {
+        e.stopPropagation();
+        Audio.init();
+        this.advanceStory();
+      });
+      this.ui.storyBox.addEventListener("click", () => {
+        Audio.init();
+        this.advanceStory();
+      });
+      this.ui.btnCamera.addEventListener("click", () => {
+        Audio.init();
+        this.toggleCamera();
       });
       document.getElementById("btnPause").addEventListener("click", () => this.togglePause());
       document.getElementById("btnAudio").addEventListener("click", () => {
@@ -305,6 +378,106 @@
       btn.addEventListener("mouseleave", up);
     }
 
+    handlePlayClick() {
+      if (!this.introSeen) {
+        this.openStory(true);
+      } else {
+        this.startGame();
+      }
+    }
+
+    openStory(launchAfter) {
+      this.mode = "STORY";
+      this.storyLaunchAfter = launchAfter !== false;
+      this.storyIndex = 0;
+      this.ui.menuOverlay.classList.add("hidden");
+      this.ui.storyOverlay.classList.remove("hidden");
+      this.loadStoryLine(0);
+    }
+
+    loadStoryLine(index) {
+      this.storyIndex = index;
+      this.storyCharFloat = 0;
+      this.storyLastBlipChar = 0;
+      this.storyLineDone = false;
+      const isLast = index === STORY_LINES.length - 1;
+      this.ui.storyProgress.textContent = `${index + 1} / ${STORY_LINES.length}`;
+      this.ui.storyText.textContent = "";
+      this.ui.storyKeyHandoff.classList.toggle("hidden", !isLast);
+      this.ui.btnStoryNext.textContent = isLast ? "PEGAR A CHAVE E SAIR" : "PRÓXIMO ▶";
+    }
+
+    updateStory(dt) {
+      if (this.storyLineDone) return;
+      const fullText = STORY_LINES[this.storyIndex] || "";
+      this.storyCharFloat += dt * 42; // Crisp, pleasant typewriter pace
+      const count = Math.min(fullText.length, Math.floor(this.storyCharFloat));
+      if (count !== this.ui.storyText.textContent.length) {
+        this.ui.storyText.textContent = fullText.slice(0, count);
+        if (count - this.storyLastBlipChar >= 3) {
+          this.storyLastBlipChar = count;
+          const ch = fullText.charAt(count - 1);
+          if (ch && ch !== " ") {
+            Audio.playTalkBlip();
+          }
+        }
+      }
+      if (count >= fullText.length) {
+        this.storyLineDone = true;
+      }
+    }
+
+    advanceStory() {
+      if (this.mode !== "STORY") return;
+      const fullText = STORY_LINES[this.storyIndex] || "";
+      if (!this.storyLineDone) {
+        this.storyCharFloat = fullText.length;
+        this.ui.storyText.textContent = fullText;
+        this.storyLineDone = true;
+        return;
+      }
+      if (this.storyIndex < STORY_LINES.length - 1) {
+        this.loadStoryLine(this.storyIndex + 1);
+      } else {
+        this.finishStory();
+      }
+    }
+
+    finishStory() {
+      this.introSeen = true;
+      try {
+        localStorage.setItem(STORAGE_KEY_INTRO, "1");
+      } catch (e) {}
+      this.ui.storyOverlay.classList.add("hidden");
+      if (this.storyLaunchAfter) {
+        this.startGame();
+      } else {
+        this.mode = "MENU";
+        this.ui.menuOverlay.classList.remove("hidden");
+      }
+    }
+
+    toggleCamera() {
+      this.cameraMode = this.cameraMode === "hood" ? "third" : "hood";
+      try {
+        localStorage.setItem(STORAGE_KEY_CAMERA, this.cameraMode);
+      } catch (e) {}
+      this.syncCameraUI();
+      if (this.mode === "PLAYING") {
+        this.spawnPopup(this.cameraMode === "hood" ? "CÂMERA: 1ª PESSOA (CAPÔ)" : "CÂMERA: 3ª PESSOA", "");
+      }
+    }
+
+    syncCameraUI() {
+      const isHood = this.cameraMode === "hood";
+      if (this.ui.camModeTag) {
+        this.ui.camModeTag.textContent = isHood ? "1ª" : "3ª";
+      }
+      if (this.ui.btnCamera) {
+        this.ui.btnCamera.classList.toggle("is-hood", isHood);
+      }
+    }
+
     toggleAudio() {
       const muted = Audio.toggleMute();
       this.ui.iconAudioOn.classList.toggle("hidden", muted);
@@ -321,6 +494,14 @@
       else if (this.mode === "PAUSED") this.resumeGame();
     }
 
+    getGearForKmh(kmh) {
+      const t = Config.GEAR_THRESHOLDS;
+      for (let g = 1; g <= 5; g++) {
+        if (kmh < t[g] || g === 5) return g;
+      }
+      return 5;
+    }
+
     resetWorld(isMenuDemo) {
       this.road.reset();
       this.traffic.reset();
@@ -332,7 +513,7 @@
       this.playerX = 0.25;
       this.playerVelX = 0;
       this.steerAngle = 0;
-      this.speed = isMenuDemo ? 4800 : 3000;
+      this.speed = isMenuDemo ? 3450 : 2100; // ~115 km/h demo, ~70 km/h relaxed launch
       this.nitro = Config.NITRO_MAX;
       this.nitroLocked = false;
       this.isBoosting = false;
@@ -392,6 +573,7 @@
       this.mode = "PLAYING";
       this.setPauseIcon(false);
       this.ui.menuOverlay.classList.add("hidden");
+      this.ui.storyOverlay.classList.add("hidden");
       this.ui.pauseOverlay.classList.add("hidden");
       this.ui.gameOverOverlay.classList.add("hidden");
       this.ui.hud.classList.remove("hidden");
@@ -426,6 +608,7 @@
       this.clearKeys();
       this.resetWorld(true);
       this.ui.hud.classList.add("hidden");
+      this.ui.storyOverlay.classList.add("hidden");
       this.ui.pauseOverlay.classList.add("hidden");
       this.ui.gameOverOverlay.classList.add("hidden");
       this.ui.menuOverlay.classList.remove("hidden");
@@ -452,7 +635,6 @@
       const el = document.createElement("div");
       el.className = `popup-text ${cls || ""}`;
       el.textContent = text;
-      // Subtle random horizontal scatter so rapid combos don't stack invisibly
       const offset = (Math.random() - 0.5) * 90;
       el.style.left = `calc(50% + ${offset.toFixed(0)}px)`;
       this.ui.popupLayer.appendChild(el);
@@ -494,8 +676,8 @@
           vy: 30 + Math.random() * 55,
           size: 7 + Math.random() * 7,
           r: 205,
-          g: 215,
-          b: 235,
+          g: 200,
+          b: 192,
           life: maxLife,
           maxLife
         });
@@ -503,12 +685,12 @@
     }
 
     spawnDebris(count, screenX, screenY) {
-      const palette = [[44, 246, 255], [255, 46, 151], [230, 240, 255], [40, 50, 72]];
+      const palette = [[232, 184, 92], [194, 92, 62], [230, 224, 210], [52, 56, 66]];
       for (let i = 0; i < count; i++) {
         if (this.particles.length >= MAX_PARTICLES) break;
         const col = palette[i % palette.length];
         const angle = -Math.PI * 0.1 - Math.random() * Math.PI * 0.8;
-        const spd = 160 + Math.random() * 360;
+        const spd = 150 + Math.random() * 320;
         const maxLife = 0.45 + Math.random() * 0.45;
         this.particles.push({
           type: "debris",
@@ -532,38 +714,39 @@
       this.maxCombo = Math.max(this.maxCombo, this.combo);
       this.comboTimer = Config.COMBO_DURATION;
 
-      const speedKmh = this.speed / Config.UNITS_PER_KMH;
-      const bonus = Math.round((Config.NEAR_MISS_BASE_PTS + speedKmh * 0.7) * this.combo);
+      // Grounded, non-exaggerated overtake bonus (25 * combo -> 25..125 pts)
+      const bonus = Math.round(Config.NEAR_MISS_BASE_PTS * this.combo);
       this.score += bonus;
       this.nitro = Math.min(Config.NITRO_MAX, this.nitro + Config.NITRO_NEAR_MISS_GAIN);
 
-      // Re-trigger combo pop animation without forced synchronous layout reflow
       this.ui.comboBadge.classList.remove("hidden", "combo-pop-a", "combo-pop-b");
       this.comboPopToggle = !this.comboPopToggle;
       this.ui.comboBadge.classList.add(this.comboPopToggle ? "combo-pop-a" : "combo-pop-b");
       this.hudCache.comboVisible = true;
 
-      const label = this.combo >= 5 ? `FINO INSANO +${bonus}` : `FINO +${bonus}`;
-      this.spawnPopup(label, this.combo >= 5 ? "bonus" : "");
+      const label = this.combo >= 4 ? `FINO PERFEITO +${bonus}` : `ULTRAPASSAGEM +${bonus}`;
+      this.spawnPopup(label, this.combo >= 4 ? "bonus" : "");
       Audio.playNearMiss(this.combo);
 
-      const ps = this.renderer.lastPlayerScreen;
-      const sideX = ps.x + (car.x > this.playerX ? ps.w * 0.55 : -ps.w * 0.55);
-      this.spawnSparks(10, [44, 246, 255], sideX, ps.y - ps.h * 0.45, 0.8);
+      if (this.cameraMode !== "hood") {
+        const ps = this.renderer.lastPlayerScreen;
+        const sideX = ps.x + (car.x > this.playerX ? ps.w * 0.55 : -ps.w * 0.55);
+        this.spawnSparks(8, [255, 206, 118], sideX, ps.y - ps.h * 0.45, 0.7);
+      }
     }
 
     onScrape(car, pushDir) {
-      this.playerVelX += pushDir * 2.1;
-      this.speed = Math.max(Config.CRUISE_MIN_SPEED, this.speed * 0.82);
+      this.playerVelX += pushDir * 1.65;
+      this.speed = Math.max(Config.CRUISE_MIN_SPEED, this.speed * 0.85);
       this.combo = 1;
       this.comboTimer = 0;
-      this.shake = Math.max(this.shake, 0.55);
+      this.shake = Math.max(this.shake, 0.42);
       this.spawnPopup("RASPADA!", "scrape");
       Audio.playScrape();
 
       const ps = this.renderer.lastPlayerScreen;
       const sx = ps.x + (pushDir < 0 ? ps.w * 0.5 : -ps.w * 0.5);
-      this.spawnSparks(18, [255, 196, 62], sx, ps.y - ps.h * 0.45, 1.15);
+      this.spawnSparks(14, [255, 196, 62], sx, ps.y - ps.h * 0.45, 1.0);
     }
 
     onCrash(car) {
@@ -572,7 +755,7 @@
       this.crashTimer = 0;
       this.crashSpin = 0;
       this.crashSpinDir = car && this.playerX < car.x ? -1 : 1;
-      this.shake = 1.6;
+      this.shake = 1.25;
       this.isBoosting = false;
       this.updateTouchVisibility(false);
 
@@ -580,9 +763,8 @@
       Audio.updateEngine(0, false, false, 1, 0);
 
       const ps = this.renderer.lastPlayerScreen;
-      this.spawnSparks(36, [255, 136, 56], ps.x, ps.y - ps.h * 0.5, 1.85);
-      this.spawnSparks(20, [44, 246, 255], ps.x, ps.y - ps.h * 0.5, 1.55);
-      this.spawnDebris(18, ps.x, ps.y - ps.h * 0.45);
+      this.spawnSparks(28, [255, 148, 66], ps.x, ps.y - ps.h * 0.5, 1.6);
+      this.spawnDebris(14, ps.x, ps.y - ps.h * 0.45);
       this.spawnSmoke(8, ps.x, ps.y - ps.h * 0.25, ps.w * 0.6);
 
       // Persist records immediately so nothing is lost even on instant restart
@@ -615,27 +797,25 @@
     updateCrashing(rawDt) {
       this.crashTimer += rawDt;
 
-      // Brief impact hit-stop (~70ms) before slow-motion slide/spin
       if (this.crashTimer < this.hitStopDuration) {
         return 0;
       }
 
-      const simDt = rawDt * 0.25; // Dramatic 25% slow-motion
-      this.crashSpin += this.crashSpinDir * rawDt * 1.15;
+      const simDt = rawDt * 0.25;
+      this.crashSpin += this.crashSpinDir * rawDt * 1.1;
       this.playerX = Math.max(
         -Config.MAX_PLAYER_X,
-        Math.min(Config.MAX_PLAYER_X, this.playerX + this.crashSpinDir * rawDt * 0.45)
+        Math.min(Config.MAX_PLAYER_X, this.playerX + this.crashSpinDir * rawDt * 0.4)
       );
-      this.speed = Math.max(600, this.speed * Math.pow(0.22, rawDt));
+      this.speed = Math.max(500, this.speed * Math.pow(0.22, rawDt));
       this.playerZ += this.speed * simDt;
-      this.shake = Math.max(0.25, this.shake - rawDt * 1.8);
+      this.shake = Math.max(0.2, this.shake - rawDt * 1.8);
 
-      // Continuous crash sparks & smoke during slow-mo slide
-      if (Math.random() < 0.65) {
+      if (Math.random() < 0.55) {
         const ps = this.renderer.lastPlayerScreen;
-        this.spawnSparks(2, [255, 165, 62], ps.x + (Math.random() - 0.5) * ps.w * 0.5, ps.y - ps.h * 0.35, 0.9);
+        this.spawnSparks(2, [255, 165, 62], ps.x + (Math.random() - 0.5) * ps.w * 0.5, ps.y - ps.h * 0.35, 0.85);
       }
-      if (Math.random() < 0.4) {
+      if (Math.random() < 0.35) {
         const ps = this.renderer.lastPlayerScreen;
         this.spawnSmoke(1, ps.x, ps.y, ps.w * 0.5);
       }
@@ -650,7 +830,6 @@
     }
 
     updateParticles(dt) {
-      // In-place compaction: zero array allocations per frame
       let write = 0;
       for (let i = 0; i < this.particles.length; i++) {
         const pt = this.particles[i];
@@ -671,23 +850,23 @@
     }
 
     updateMenuDemo(dt) {
-      // Autopilot glides smoothly down the highway behind the menu
+      // Relaxed autopilot cruise down the Arizona highway behind menu & story
       const desiredX = this.traffic.findSafeAutopilotX(this.playerZ, this.playerX);
       const dx = desiredX - this.playerX;
-      this.playerVelX += (dx * 4.5 - this.playerVelX) * Math.min(1, dt * 6);
+      this.playerVelX += (dx * 3.8 - this.playerVelX) * Math.min(1, dt * 5.5);
       this.playerX += this.playerVelX * dt;
-      this.steerAngle += (this.playerVelX * 0.65 - this.steerAngle) * Math.min(1, dt * 8);
+      this.steerAngle += (this.playerVelX * 0.65 - this.steerAngle) * Math.min(1, dt * 7.5);
 
-      const targetSpeed = 5200;
-      this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 2.5);
+      const targetSpeed = 3600; // ~120 km/h smooth highway cruise
+      this.speed += (targetSpeed - this.speed) * Math.min(1, dt * 2.2);
       this.playerZ += this.speed * dt;
       this.distanceKm = this.playerZ / (Config.UNITS_PER_METER * 1000);
       const demoSeg = this.road.getSegmentByZ(this.playerZ);
       this.inTunnel = !!(demoSeg && demoSeg.isTunnel);
       this.isDrafting = false;
       this.draftTarget = null;
-      this.isBoosting = Math.sin(this.time * 0.45) > 0.72;
-      this.fovBlend += ((this.isBoosting ? 0.65 : 0.15) - this.fovBlend) * Math.min(1, dt * 3);
+      this.isBoosting = false;
+      this.fovBlend += (0.12 - this.fovBlend) * Math.min(1, dt * 3);
 
       this.road.ensureAhead(this.playerZ);
       this.traffic.update(dt, this.playerZ, this.playerX, this.speed, this.distanceKm, null);
@@ -711,7 +890,7 @@
       this.draftTarget = this.traffic.findDraftTarget(this.playerZ, this.playerX, this.speed, this.offroad);
       this.isDrafting = !!this.draftTarget && !this.keys.down;
 
-      // Nitro logic with hysteresis & off-road lockout
+      // Overdrive / Turbo logic with hysteresis & off-road lockout
       const nitroPressed = this.keys.shiftNitro || this.keys.spaceNitro || this.keys.touchNitro;
       if (this.nitro <= 0) {
         this.nitroLocked = true;
@@ -737,17 +916,16 @@
         this.nitro = Math.min(Config.NITRO_MAX, this.nitro + regenRate * dt);
       }
 
-      // Speed dynamics with slipstream boost (+15% accel) & smooth Nitro coast-down
-      const draftAccelMul = this.isDrafting ? 1.15 : 1.0;
-      const baseTopSpeed = this.isDrafting ? Config.BASE_MAX_SPEED * 1.06 : Config.BASE_MAX_SPEED;
+      // Smooth highway cruiser speed dynamics (~155 km/h normal, ~182 km/h Overdrive)
+      const draftAccelMul = this.isDrafting ? 1.12 : 1.0;
+      const baseTopSpeed = this.isDrafting ? Config.BASE_MAX_SPEED * 1.04 : Config.BASE_MAX_SPEED;
       if (this.keys.down) {
         this.speed -= Config.BRAKE_RATE * dt;
       } else if (this.isBoosting) {
-        this.speed = Math.min(Config.BOOST_MAX_SPEED, this.speed + Config.ACCEL_RATE * 1.95 * draftAccelMul * dt);
+        this.speed = Math.min(Config.BOOST_MAX_SPEED, this.speed + Config.ACCEL_RATE * 1.55 * draftAccelMul * dt);
       } else if (this.speed > baseTopSpeed) {
         this.speed = Math.max(baseTopSpeed, this.speed - Config.COAST_DECEL * dt);
       } else if (!this.offroad) {
-        // Touch devices get full throttle automatically when not braking
         const accel = ((this.keys.up || this.isTouchDevice) ? Config.ACCEL_RATE : Config.AUTO_ACCEL_RATE) * draftAccelMul;
         this.speed = Math.min(baseTopSpeed, this.speed + accel * dt);
       } else if (this.speed < Config.OFFROAD_MAX_SPEED) {
@@ -760,11 +938,11 @@
           this.speed = Math.max(Config.OFFROAD_MAX_SPEED, this.speed - Config.OFFROAD_DECEL * dt);
         }
         if (this.combo > 1) {
-          this.comboTimer -= dt * 2.6;
+          this.comboTimer -= dt * 2.0;
         }
-        if (Math.random() < 0.45) {
+        if (this.cameraMode !== "hood" && Math.random() < 0.35) {
           const ps = this.renderer.lastPlayerScreen;
-          this.spawnSparks(1, [220, 210, 190], ps.x + (this.playerX > 0 ? ps.w * 0.42 : -ps.w * 0.42), ps.y, 0.4);
+          this.spawnSparks(1, [215, 178, 134], ps.x + (this.playerX > 0 ? ps.w * 0.42 : -ps.w * 0.42), ps.y, 0.35);
         }
       }
 
@@ -772,20 +950,20 @@
       const speedRatio = this.speed / Config.BASE_MAX_SPEED;
       const preKmh = this.speed / Config.UNITS_PER_KMH;
 
-      // Subtle high-speed steering authority scaling (> 260 km/h) for planted precision
-      const hiSpeedSteerScale = preKmh > 260
-        ? Math.max(0.84, 1 - ((preKmh - 260) / 95) * 0.16)
+      // Gentle high-speed steering authority scaling above 140 km/h for planted precision
+      const hiSpeedSteerScale = preKmh > 140
+        ? Math.max(0.88, 1 - ((preKmh - 140) / 45) * 0.12)
         : 1.0;
 
-      // Responsive steering with crisp counter-steer snap
+      // Smooth, forgiving steering with clean counter-steer recovery
       if (steerInput !== 0) {
-        const snapBoost = Math.sign(this.playerVelX) !== steerInput && Math.abs(this.playerVelX) > 0.2 ? 1.85 : 1;
+        const snapBoost = Math.sign(this.playerVelX) !== steerInput && Math.abs(this.playerVelX) > 0.2 ? 1.55 : 1;
         this.playerVelX += steerInput * Config.STEER_ACCEL * hiSpeedSteerScale * snapBoost * dt;
       } else {
         this.playerVelX -= this.playerVelX * Math.min(1, Config.STEER_DAMPING * dt);
       }
 
-      // Weighty high-speed centrifugal curve pull (scales with speedRatio^2)
+      // Gentle centrifugal curve pull
       const curvePull = seg ? -seg.curve * (speedRatio * speedRatio) * Config.CENTRIFUGAL : 0;
       this.playerVelX += curvePull * dt;
 
@@ -793,29 +971,29 @@
       this.playerVelX = Math.max(-maxSteerVel, Math.min(maxSteerVel, this.playerVelX));
       this.playerX += this.playerVelX * dt;
 
-      // Guardrail collision at MAX_PLAYER_X: speed penalty, combo break, sparks & scrape SFX
+      // Guardrail collision at MAX_PLAYER_X
       if (Math.abs(this.playerX) >= Config.MAX_PLAYER_X) {
         const wallSign = Math.sign(this.playerX);
         this.playerX = wallSign * Config.MAX_PLAYER_X;
-        this.playerVelX = -wallSign * Math.max(0.55, Math.abs(this.playerVelX) * 0.42);
-        this.shake = Math.max(this.shake, 0.36);
+        this.playerVelX = -wallSign * Math.max(0.45, Math.abs(this.playerVelX) * 0.38);
+        this.shake = Math.max(this.shake, 0.28);
 
         if (this.guardrailCooldown <= 0) {
-          this.guardrailCooldown = 0.38;
-          this.speed = Math.max(Config.CRUISE_MIN_SPEED, this.speed * 0.86);
+          this.guardrailCooldown = 0.42;
+          this.speed = Math.max(Config.CRUISE_MIN_SPEED, this.speed * 0.88);
           if (this.combo > 1) {
             this.combo = 1;
             this.comboTimer = 0;
           }
           Audio.playGuardrailScrape();
           const ps = this.renderer.lastPlayerScreen;
-          this.spawnSparks(14, [255, 196, 62], ps.x + wallSign * ps.w * 0.5, ps.y - ps.h * 0.4, 1.1);
+          this.spawnSparks(12, [255, 196, 62], ps.x + wallSign * ps.w * 0.5, ps.y - ps.h * 0.4, 0.95);
         }
       }
 
       // Visual roll angle
-      const targetSteer = steerInput * 0.85 + this.playerVelX * 0.22;
-      this.steerAngle += (targetSteer - this.steerAngle) * Math.min(1, dt * 11);
+      const targetSteer = steerInput * 0.78 + this.playerVelX * 0.22;
+      this.steerAngle += (targetSteer - this.steerAngle) * Math.min(1, dt * 10);
 
       // Advance infinitely
       const dz = this.speed * dt;
@@ -823,12 +1001,13 @@
       const metersDelta = dz / Config.UNITS_PER_METER;
       this.distanceKm += metersDelta / 1000;
 
-      // Sector checkpoints every 1.0 km
+      // Sector checkpoints every 1.0 km (+100 pts & +20% Turbo)
       if (this.distanceKm >= this.nextSectorKm) {
         const sectorNum = Math.round(this.nextSectorKm);
         this.nextSectorKm += 1.0;
+        this.score += Config.SECTOR_BONUS_PTS;
         this.nitro = Math.min(Config.NITRO_MAX, this.nitro + Config.NITRO_SECTOR_GAIN);
-        this.spawnPopup(`SETOR ${sectorNum} • +${Config.NITRO_SECTOR_GAIN}% NITRO`, "sector");
+        this.spawnPopup(`SETOR ${sectorNum} • +${Config.SECTOR_BONUS_PTS} PTS • +${Config.NITRO_SECTOR_GAIN}% TURBO`, "sector");
         Audio.playCheckpoint();
       }
 
@@ -842,10 +1021,10 @@
       const kmh = this.speed / Config.UNITS_PER_KMH;
       if (kmh > this.topSpeedKmh) this.topSpeedKmh = kmh;
 
-      // Score scales with speed and active combo multiplier
-      this.score += metersDelta * (6 + speedRatio * 7) * this.combo;
+      // Balanced, grounded distance scoring (~10 pts / 100m base)
+      this.score += metersDelta * 0.1 * (1 + speedRatio * 0.4) * this.combo;
 
-      // Combo decay timer
+      // Combo decay timer (relaxed 6.0s window)
       if (this.combo > 1) {
         this.comboTimer -= dt;
         if (this.comboTimer <= 0) {
@@ -854,51 +1033,53 @@
         }
       }
 
-      // Camera FOV & shake
-      const targetFov = this.isBoosting ? 1 : Math.max(0, (speedRatio - 0.5) * 0.7);
-      this.fovBlend += (targetFov - this.fovBlend) * Math.min(1, dt * 4.5);
+      // Gentle camera FOV & subtle road vibration
+      const targetFov = this.isBoosting ? 1 : Math.max(0, (speedRatio - 0.55) * 0.55);
+      this.fovBlend += (targetFov - this.fovBlend) * Math.min(1, dt * 3.8);
       this.shake = Math.max(0, this.shake - dt * 2.2);
       if (this.isBoosting) {
-        this.shake = Math.max(this.shake, 0.14);
+        this.shake = Math.max(this.shake, 0.06);
       } else if (this.offroad) {
-        this.shake = Math.max(this.shake, 0.18);
+        this.shake = Math.max(this.shake, 0.12);
       }
 
-      // Gear estimation (1..6) synchronized with audio RPM curve & tunnel acoustics
-      const gear = Math.min(6, Math.max(1, Math.floor(kmh / 56) + 1));
+      // Realistic 5-speed gear estimation (1..5 mapped across 0..182 km/h)
+      const gear = this.getGearForKmh(kmh);
       Audio.updateEngine(this.speed / Config.BASE_MAX_SPEED, this.isBoosting, true, gear, kmh, this.inTunnel);
 
-      // Nitro exhaust embers & high-speed tire smoke + curve grip chirp
-      const ps = this.renderer.lastPlayerScreen;
-      if (this.isBoosting && this.particles.length < MAX_PARTICLES && Math.random() < 0.72) {
-        const exSide = Math.random() < 0.5 ? -0.22 : 0.22;
-        this.particles.push({
-          type: "ember",
-          x: ps.x + exSide * ps.w + (Math.random() - 0.5) * 6,
-          y: ps.y - ps.h * 0.16,
-          vx: (Math.random() - 0.5) * 70 - this.steerAngle * 60,
-          vy: 140 + Math.random() * 190,
-          size: 2.2 + Math.random() * 2.2,
-          r: 44,
-          g: 246,
-          b: 255,
-          life: 0.22,
-          maxLife: 0.22
-        });
-      }
-      const hardCurveCarve =
-        !this.offroad &&
-        speedRatio > 0.72 &&
-        Math.abs(this.steerAngle) > 0.48 &&
-        ((seg && Math.abs(seg.curve) > 1.05) || Math.abs(this.steerAngle) > 0.66);
-      if (!this.offroad && (hardCurveCarve || (this.keys.down && speedRatio > 0.58))) {
-        if (Math.random() < 0.52) {
-          this.spawnSmoke(1, ps.x - ps.w * 0.36, ps.y, 10);
-          this.spawnSmoke(1, ps.x + ps.w * 0.36, ps.y, 10);
+      // Subtle overdrive exhaust & tire smoke (skipped behind car when in hood view)
+      if (this.cameraMode !== "hood") {
+        const ps = this.renderer.lastPlayerScreen;
+        if (this.isBoosting && this.particles.length < MAX_PARTICLES && Math.random() < 0.5) {
+          const exSide = Math.random() < 0.5 ? -0.22 : 0.22;
+          this.particles.push({
+            type: "ember",
+            x: ps.x + exSide * ps.w + (Math.random() - 0.5) * 5,
+            y: ps.y - ps.h * 0.16,
+            vx: (Math.random() - 0.5) * 55 - this.steerAngle * 50,
+            vy: 120 + Math.random() * 150,
+            size: 2.0 + Math.random() * 1.8,
+            r: 255,
+            g: 186,
+            b: 82,
+            life: 0.2,
+            maxLife: 0.2
+          });
         }
-        if (hardCurveCarve && this.tireChirpCooldown <= 0) {
-          this.tireChirpCooldown = 0.44;
-          Audio.playTireChirp(Math.min(1, (speedRatio - 0.5) * 0.9));
+        const hardCurveCarve =
+          !this.offroad &&
+          speedRatio > 0.78 &&
+          Math.abs(this.steerAngle) > 0.52 &&
+          ((seg && Math.abs(seg.curve) > 1.2) || Math.abs(this.steerAngle) > 0.68);
+        if (!this.offroad && (hardCurveCarve || (this.keys.down && speedRatio > 0.62))) {
+          if (Math.random() < 0.42) {
+            this.spawnSmoke(1, ps.x - ps.w * 0.36, ps.y, 10);
+            this.spawnSmoke(1, ps.x + ps.w * 0.36, ps.y, 10);
+          }
+          if (hardCurveCarve && this.tireChirpCooldown <= 0) {
+            this.tireChirpCooldown = 0.52;
+            Audio.playTireChirp(Math.min(1, (speedRatio - 0.55) * 0.85));
+          }
         }
       }
 
@@ -939,9 +1120,11 @@
         this.ui.hudGear.textContent = gearStr;
       }
 
-      // Synced 14-segment LED RPM / Shift bar (dirty-checked)
-      const gearMinKmh = (gear - 1) * 56;
-      const rawRpm = Math.max(0.08, Math.min(1, (kmh - gearMinKmh) / 56 + (this.isBoosting ? 0.16 : 0)));
+      // Synced 14-segment LED RPM bar across 5 gears (0..185 km/h)
+      const thresholds = Config.GEAR_THRESHOLDS;
+      const gMin = thresholds[gear - 1];
+      const gSpan = Math.max(25, thresholds[gear] - gMin);
+      const rawRpm = Math.max(0.10, Math.min(1, (kmh - gMin) / gSpan + (this.isBoosting ? 0.12 : 0)));
       const rpmLit = Math.min(14, Math.max(1, Math.round(rawRpm * 14)));
       if (rpmLit !== c.rpmLit) {
         c.rpmLit = rpmLit;
@@ -1012,6 +1195,11 @@
           this.time += rawDt;
           this.updateMenuDemo(rawDt);
           this.updateParticles(rawDt);
+        } else if (this.mode === "STORY") {
+          this.time += rawDt;
+          this.updateMenuDemo(rawDt);
+          this.updateStory(rawDt);
+          this.updateParticles(rawDt);
         } else if (this.mode === "PLAYING") {
           this.time += rawDt;
           this.updatePlaying(rawDt);
@@ -1039,13 +1227,14 @@
         crashSpin: (this.mode === "CRASHING" || this.mode === "GAMEOVER") ? this.crashSpin : 0,
         speedRatio: this.speed / Config.BASE_MAX_SPEED,
         distanceKm: this.distanceKm,
+        cameraMode: this.cameraMode,
         isBoosting: this.isBoosting && this.mode !== "GAMEOVER" && this.mode !== "CRASHING",
         isBraking: this.keys.down && this.mode === "PLAYING",
         isDrafting: this.isDrafting && this.mode === "PLAYING",
         draftCarId: (this.isDrafting && this.mode === "PLAYING" && this.draftTarget) ? this.draftTarget.car.id : 0,
         draftStrength: (this.draftTarget && this.mode === "PLAYING") ? this.draftTarget.strength : 0,
         inTunnel: this.inTunnel,
-        recordLineZ: this.mode === "MENU" ? -1 : this.recordLineZ,
+        recordLineZ: (this.mode === "MENU" || this.mode === "STORY") ? -1 : this.recordLineZ,
         offroad: this.offroad && this.mode === "PLAYING",
         fovBlend: this.fovBlend,
         shake: isPaused ? 0 : this.shake

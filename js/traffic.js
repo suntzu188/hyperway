@@ -6,37 +6,65 @@
     return arr[Math.floor(Math.random() * arr.length)];
   }
 
+  const HEAVY_TYPES = new Set(["truck_semi", "bus_city", "bus_coach"]);
+
+  // Weighted vehicle table for realistic Arizona desert highway traffic
+  const VEHICLE_WEIGHTS = [
+    { type: "sedan_compact", weight: 16 },
+    { type: "sedan_classic", weight: 15 },
+    { type: "sedan_exec", weight: 12 },
+    { type: "pickup_work", weight: 14 },
+    { type: "pickup_4x4", weight: 12 },
+    { type: "van_cargo", weight: 8 },
+    { type: "van_camper", weight: 7 },
+    { type: "truck_semi", weight: 8 },
+    { type: "bus_coach", weight: 4 },
+    { type: "bus_city", weight: 4 }
+  ];
+  const TOTAL_WEIGHT = VEHICLE_WEIGHTS.reduce((sum, item) => sum + item.weight, 0);
+
   class TrafficManager {
     constructor(road) {
       this.road = road;
       this.cars = [];
-      this.nextWaveZ = 5200;
+      this.nextWaveZ = 5800;
       this.idCounter = 1;
     }
 
     reset() {
       this.cars = [];
-      this.nextWaveZ = 5400;
+      this.nextWaveZ = 6000;
       this.idCounter = 1;
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < 7; i++) {
         this.spawnWave(this.nextWaveZ, 0);
       }
     }
 
-    pickType(distanceKm) {
-      const r = Math.random();
-      if (r < 0.17) return "truck";
-      if (r < 0.38) return "suv";
-      if (r < 0.62 + Math.min(0.14, distanceKm * 0.02)) return "coupe";
-      return "sedan";
+    pickType(lane) {
+      // Heavy vehicles favor outer/right lanes (lanes 2 & 3), lighter cars mix everywhere
+      let r = Math.random() * TOTAL_WEIGHT;
+      let chosen = "sedan_compact";
+      for (let i = 0; i < VEHICLE_WEIGHTS.length; i++) {
+        r -= VEHICLE_WEIGHTS[i].weight;
+        if (r <= 0) {
+          chosen = VEHICLE_WEIGHTS[i].type;
+          break;
+        }
+      }
+      if (HEAVY_TYPES.has(chosen) && lane === 0 && Math.random() < 0.72) {
+        chosen = Math.random() < 0.5 ? "sedan_exec" : "pickup_4x4";
+      }
+      return chosen;
     }
 
     createCar(lane, z, distanceKm) {
-      const type = this.pickType(distanceKm);
+      const type = this.pickType(lane);
       const spec = Config.VEHICLES[type];
-      const speedScale = 1 + Math.min(0.28, distanceKm * 0.025);
+      // Very gentle speed progression so highway traffic stays readable and realistic
+      const speedScale = 1 + Math.min(0.10, distanceKm * 0.01);
       const baseSpeed = spec.minSpeed + Math.random() * (spec.maxSpeed - spec.minSpeed);
       const speed = baseSpeed * speedScale;
+      const isHeavy = HEAVY_TYPES.has(type) || type === "van_camper";
 
       return {
         id: this.idCounter++,
@@ -56,17 +84,17 @@
         nearMissed: false,
         scraped: false,
         isBraking: false,
-        canLaneChange: type !== "truck" && Math.random() < 0.32
+        canLaneChange: !isHeavy && Math.random() < 0.20
       };
     }
 
     spawnWave(z, distanceKm) {
-      const difficulty = Math.min(1, distanceKm / 8);
-      // Guarantee at least 1 free lane (max 3 cars per wave, usually 1-2)
+      const difficulty = Math.min(1, distanceKm / 12);
+      // Spacious, calm highway flow: mostly 1-2 vehicles per wave, occasional 3rd later on
       const r = Math.random();
       let count = 1;
-      if (r < 0.42 + difficulty * 0.25) count = 2;
-      if (r < 0.14 + difficulty * 0.22) count = 3;
+      if (r < 0.38 + difficulty * 0.22) count = 2;
+      if (r < 0.06 + difficulty * 0.14) count = 3;
 
       const lanes = [0, 1, 2, 3];
       for (let i = lanes.length - 1; i > 0; i--) {
@@ -76,14 +104,14 @@
 
       for (let i = 0; i < count; i++) {
         const lane = lanes[i];
-        const zJitter = (Math.random() - 0.5) * 900;
+        const zJitter = (Math.random() - 0.5) * 1100;
         const spawnZ = z + zJitter;
 
-        // Avoid overlapping an existing car in same lane (or reserved target lane)
+        // Generous clearance to prevent sudden wall-of-cars clusters
         const tooClose = this.cars.some(
           (c) =>
-            Math.abs(c.z - spawnZ) < 1400 &&
-            (Math.abs(c.x - Config.LANE_CENTERS[lane]) < 0.28 ||
+            Math.abs(c.z - spawnZ) < 1750 &&
+            (Math.abs(c.x - Config.LANE_CENTERS[lane]) < 0.30 ||
               (c.signalDir !== 0 && c.targetLane === lane))
         );
         if (!tooClose) {
@@ -91,8 +119,8 @@
         }
       }
 
-      const minGap = 2500 - difficulty * 700;
-      const maxGap = 4200 - difficulty * 1150;
+      const minGap = 3300 - difficulty * 650;
+      const maxGap = 5400 - difficulty * 950;
       this.nextWaveZ = z + minGap + Math.random() * (maxGap - minGap);
     }
 
@@ -100,8 +128,8 @@
       const targetX = Config.LANE_CENTERS[lane];
       for (const c of this.cars) {
         if (c.id === ignoreId) continue;
-        if (Math.abs(c.z - z) < 1550) {
-          if (Math.abs(c.x - targetX) < 0.34) return false;
+        if (Math.abs(c.z - z) < 1850) {
+          if (Math.abs(c.x - targetX) < 0.35) return false;
           if (c.signalDir !== 0 && c.targetLane === lane) return false;
         }
       }
@@ -114,7 +142,7 @@
       occupied[candidateLane] = true;
       for (const c of this.cars) {
         if (c.id === car.id) continue;
-        if (Math.abs(c.z - car.z) < 1650) {
+        if (Math.abs(c.z - car.z) < 1950) {
           occupied[c.lane] = true;
           if (c.signalDir !== 0) {
             occupied[c.targetLane] = true;
@@ -158,14 +186,14 @@
         const car = alive[i];
         const distAhead = car.z - playerZ;
 
-        // Lane-change AI: ALWAYS finish an in-progress lane change; only START new ones in safe window
+        // Calm lane-change AI: clear turn signal before a smooth, unhurried lane change
         if (car.signalDir !== 0) {
           if (car.signalWait > 0) {
             car.signalWait -= dt;
           } else {
             const targetX = Config.LANE_CENTERS[car.targetLane];
             const diff = targetX - car.x;
-            const move = Math.sign(diff) * Math.min(Math.abs(diff), dt * 0.72);
+            const move = Math.sign(diff) * Math.min(Math.abs(diff), dt * 0.52);
             car.x += move;
             if (Math.abs(diff) < 0.01) {
               car.x = targetX;
@@ -174,9 +202,9 @@
               car.canLaneChange = false;
             }
           }
-        } else if (car.canLaneChange && distAhead > 2800 && distAhead < 14000) {
+        } else if (car.canLaneChange && distAhead > 3400 && distAhead < 14500) {
           car.laneChangeTimer += dt;
-          if (car.laneChangeTimer > 2.2 + (car.id % 5) * 0.45) {
+          if (car.laneChangeTimer > 3.4 + (car.id % 5) * 0.6) {
             car.laneChangeTimer = 0;
             const candidates = [];
             if (
@@ -193,9 +221,9 @@
             ) {
               candidates.push(1);
             }
-            if (candidates.length > 0 && Math.random() < 0.42) {
+            if (candidates.length > 0 && Math.random() < 0.30) {
               car.signalDir = pick(candidates);
-              car.signalWait = 0.85;
+              car.signalWait = 1.15;
               car.targetLane = car.lane + car.signalDir;
             }
           }
@@ -207,10 +235,10 @@
           const ahead = alive[j];
           if (Math.abs(ahead.x - car.x) >= 0.30) continue;
           const dz = ahead.z - car.z;
-          const minGap = (car.length + ahead.length) * 0.5 + 220;
-          if (dz < minGap + 560 && car.speed > ahead.speed + 55) {
+          const minGap = (car.length + ahead.length) * 0.5 + 260;
+          if (dz < minGap + 620 && car.speed > ahead.speed + 45) {
             car.isBraking = true;
-            car.speed += (ahead.speed - car.speed) * Math.min(1, dt * 5.5);
+            car.speed += (ahead.speed - car.speed) * Math.min(1, dt * 4.5);
           }
           if (dz < minGap) {
             car.isBraking = true;
@@ -226,14 +254,14 @@
           const carWorldX = car.x * Config.ROAD_HALF_WIDTH;
           const dx = Math.abs(playerWorldX - carWorldX);
           const dz = Math.abs(playerZ - car.z);
-          const hitW = playerHalfW + car.width * 0.48;
-          const hitL = playerHalfL + car.length * 0.44;
+          const hitW = playerHalfW + car.width * 0.46;
+          const hitL = playerHalfL + car.length * 0.43;
 
           if (dz < hitL && dx < hitW) {
             const overlapX = hitW - dx;
             const overlapZ = hitL - dz;
             // Side scrape if clearly grazing laterally rather than hitting dead-on rear
-            if (overlapX < 52 && overlapX < overlapZ * 0.72 && !car.scraped) {
+            if (overlapX < 56 && overlapX < overlapZ * 0.75 && !car.scraped) {
               car.scraped = true;
               const pushDir = playerWorldX >= carWorldX ? 1 : -1;
               callbacks.onScrape(car, pushDir);
@@ -245,7 +273,7 @@
             !car.scraped &&
             playerZ > car.z + car.length * 0.12 &&
             playerZ - car.z < 520 &&
-            dx < hitW + 175 &&
+            dx < hitW + 185 &&
             playerSpeed / Config.UNITS_PER_KMH >= Config.NEAR_MISS_MIN_KMH
           ) {
             car.nearMissed = true;
@@ -327,7 +355,6 @@
       let bestScore = laneDanger[currentLane];
       for (let l = 0; l < 4; l++) {
         if (!isPathClear(currentLane, l)) continue;
-        // Slight preference for closer lanes on ties
         const score = laneDanger[l] + Math.abs(l - currentLane) * 0.08;
         if (score < bestScore) {
           bestScore = score;

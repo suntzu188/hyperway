@@ -1,28 +1,25 @@
-# Hyperway v0.2
+# Hyperway v0.3
 
-Jogo infinito de corrida em rodovia desenvolvido em HTML5 Canvas, CSS e JavaScript puro — focado em **jogabilidade arcade fluida**, **imersão visual pseudo-3D** e **alta taxa de quadros**, sem nenhuma dependência externa e 100% compatível com `file://`.
+Jogo infinito de direção em rodovia no **Deserto do Arizona**, desenvolvido em HTML5 Canvas, CSS e JavaScript puro — focado em **direção prazerosa e calma (~180 km/h)**, **imersão visual pseudo-3D realista**, **narrativa leve em estilo RPG** e **alta taxa de quadros no desktop e no celular**, sem nenhuma dependência externa e 100% compatível com `file://`.
 
-> Confira o relatório técnico de auditoria da v0.1 em [`docs/AUDIT_v0.1.md`](docs/AUDIT_v0.1.md).
+## Novidades da versão 0.3
 
-## Novidades da versão 0.2
-
-- **Vácuo / Slipstream (`VÁCUO`)**: pegar vácuo atrás de veículos em alta velocidade (`> 130 km/h`) gera linhas translúcidas de fluxo de ar, impulsiona a aceleração (`+15%`), recarrega o Nitro rapidamente (`+14/s`) e exibe a tag `VÁCUO` no HUD.
-- **Túneis Rodoviários**: trechos periódicos de túnel abobadado com paredes laterais, teto, faixas de LED ciano/âmbar a cada 4 segmentos, reflexo ampliado no asfalto e mudança acústica ressonante no som do motor.
-- **Chuva Dinâmica na Meia-Noite**: gotas diagonais em lote único (`ctx.stroke`) que surgem suavemente durante a atmosfera `MEIA-NOITE`, ampliam o reflexo molhado das lanternas no asfalto e somem automaticamente dentro de túneis.
-- **Setores & Linha de Recorde ao Vivo**: checkpoints a cada `1.0 km` (`SETOR 1`, `SETOR 2`, ...) com bônus de `+15% NITRO`, além de uma faixa dourada quadriculada **`RECORDE`** pintada exatamente na coordenada da sua melhor distância anterior.
-- **Curvas com Peso & Feedback de Pneus**: força centrífuga escalada com o quadrado da velocidade, direção mais firme acima de `260 km/h`, fumaça de pneu e chiado sutil ao contornar curvas fortes em alta velocidade.
-- **Trilha Synthwave Procedural**: loop leve em Web Audio API (baixo + arpejo + kick suave) que ganha energia no Nitro Overdrive, reduz suavemente no menu/pausa/game over e respeita a tecla `M`.
-- **Visual & Câmera Aprimorados**: inclinação dinâmica da câmera em curvas (`±2.2°`), pitch de horizonte em aclives/declives, suspensão ativa do carro (agachamento no Nitro e elevação na frenagem), guardrails metálicos físicos, faixas de desgaste e reflexos de lanterna no asfalto, câmera lenta com hit-stop na colisão e barra de RPM de 14 LEDs sincronizada com as marchas.
-- **Física & Performance 1:1**: hitbox e escala visual unificadas, IA de tráfego com frenagem real e luz de freio, HUD sem `backdrop-filter`, zero alocações de gradiente por segmento/carro e cache de dirty-checking no DOM.
-
-## Destaques principais
-
-- **Rodovia infinita procedural**: curvas suaves, curvas em S, aclives/declives, túneis e memória constante (ring buffer).
-- **Ciclo visual dinâmico de atmosfera**: transição suave entre **Pôr do Sol**, **Crepúsculo**, **Meia-Noite** (com chuva) e **Amanhecer**, com céu degradê, sol/lua, estrelas em cache, montanhas em parallax e skyline urbano iluminado.
-- **Tráfego inteligente**: sedans, coupés, SUVs e caminhões com IA justa (sempre mantém faixa livre), troca de faixa sinalizada com seta e frenagem dinâmica.
-- **Jogabilidade de alto risco**: sistema de **Finos** (near-miss) com combo multiplicador até `x10`, **Vácuo**, recarga de **Nitro**, raspadas laterais com faíscas, colisão em guardrails e batida frontal cinematográfica.
-- **Áudio procedural (Web Audio API)**: motor sincronizado com marchas, acústica de túnel, turbina do nitro, chiado de pneu, efeitos de fino/setor/recorde/colisão, trilha synthwave e compressor master.
-- **Recordes locais**: pontuação e distância salvas automaticamente no navegador (`localStorage`).
+- **Introdução RPG com o Robô Ben**: antes da primeira viagem (e acessível a qualquer momento pelo botão `HISTÓRIA`), você conhece **Ben**, o simpático robô mecânico da Oficina Rota 66, que entrega a chave do seu clássico **Nomad '86** revisado para pegar a estrada.
+- **Visual Realista no Deserto do Arizona**: transição natural por 4 momentos do dia — **Manhã no Deserto**, **Sol a Pino**, **Tarde Dourada** e **Pôr do Sol** — com mesas e buttes inspirados em Monument Valley em cache offscreen, nuvens sutis, cactos Saguaro, vegetação desértica, rochas avermelhadas, placas da **Rota 66 / Arizona / 110 km/h**, guardrails metálicos galvanizados e túneis escavados em cânion com iluminação quente de sódio.
+- **10 Modelos de Veículos Realistas**: frota variada na rodovia, cada um com silhueta, proporção, cores, iluminação de freio e seta próprias:
+  1. `sedan_compact` — Hatch/sedan compacto arredondado com limpador traseiro
+  2. `sedan_classic` — Sedan clássico anos 80/90 com barra traseira larga e para-choque cromado
+  3. `sedan_exec` — Sedan executivo baixo e largo com escapamento duplo
+  4. `van_cargo` — Van comercial alta com portas traseiras duplas e brake-light superior
+  5. `van_camper` — Van camper bicolor com bagageiro de teto e estepe traseiro
+  6. `pickup_work` — Picape utilitária com caçamba aberta e santo-antônio metálico
+  7. `pickup_4x4` — Picape 4x4 elevada com pneus largos, eixo aparente e barra de luz no teto
+  8. `bus_city` — Ônibus urbano com faixa lateral, grade traseira do motor e luzes de teto
+  9. `bus_coach` — Ônibus rodoviário alto com unidade de ar-condicionado no teto e vidro panorâmico
+  10. `truck_semi` — Carreta metálica corrugada com faixa refletiva DOT, para-barros duplos e luzes de posição
+- **Câmera em 1ª Pessoa no Capô (`C` / `CÂM`)**: alterne instantaneamente entre a visão em **3ª pessoa** (exibindo o clássico **Nomad '86** com pintura cobre-terracota, faixas creme, para-choque cromado e suspensão ativa) e a visão imersiva em **1ª pessoa sobre o capô**, com vincos em perspectiva, reflexo solar dinâmico, limpadores recolhidos e mais de 78% da tela livre para dirigir.
+- **Física Calma & Prazerosa (~180 km/h)**: cruzeiro suave em torno de `155 km/h` e Overdrive/Turbo até `~182 km/h`, câmbio de 5 marchas, direção firme e previsível, vácuo (`VÁCUO`), setores a cada `1.0 km`, linha quadriculada de `RECORDE` e pontuação equilibrada.
+- **Otimizado para Mobile & Desktop**: HUD leve sem `backdrop-filter`, zero alocações de gradiente por segmento ou veículo, cenários em cache offscreen e controles de toque automáticos em telas touch.
 
 ## Controles
 
@@ -31,17 +28,18 @@ Jogo infinito de corrida em rodovia desenvolvido em HTML5 Canvas, CSS e JavaScri
 | Direção | `A` / `D` ou `←` / `→` |
 | Acelerar | `W` ou `↑` |
 | Frear | `S` ou `↓` |
-| Nitro | `Shift` ou `Space` |
+| Turbo / Overdrive | `Shift` ou `Space` |
+| Câmera (3ª pessoa / 1ª pessoa no capô) | `C` ou botão `CÂM` |
 | Pausar | `P` ou `Esc` |
 | Reiniciar rápido | `R` |
 | Som (ligar/desligar) | `M` |
 
-Também inclui controles de toque automáticos em dispositivos móveis (com aceleração automática).
+Em celulares e tablets, os botões de toque (`◀`, `▶`, `FREAR`, `TURBO`) e o botão `CÂM` aparecem automaticamente com aceleração automática suave.
 
 ## Como jogar
 
 Não precisa instalar nada nem rodar build:
-1. Abra o arquivo `index.html` diretamente no seu navegador moderno (Chrome, Edge, Firefox ou Brave).
+1. Abra o arquivo `index.html` diretamente no seu navegador moderno (Chrome, Edge, Firefox ou Safari).
 2. Ou sirva a pasta com qualquer servidor estático / GitHub Pages.
 
 ## Estrutura do projeto
@@ -50,15 +48,13 @@ Não precisa instalar nada nem rodar build:
 hyperway/
 ├── index.html
 ├── README.md
-├── docs/
-│   └── AUDIT_v0.1.md  # Auditoria técnica e roadmap que guiou a v0.2
 ├── css/
-│   └── style.css      # HUD, barra de RPM, tags VÁCUO/OVERDRIVE, overlays e responsivo
+│   └── style.css      # Tema Arizona Road-Trip, HUD leve, diálogo RPG com Ben e responsivo
 └── js/
-    ├── config.js      # Constantes, física, vácuo, veículos e paletas de atmosfera
-    ├── audio.js       # Motor procedural, acústica de túnel, SFX e trilha synthwave
-    ├── road.js        # Geração infinita da rodovia, túneis e cenários
-    ├── traffic.js     # Tráfego, IA de faixas, frenagem, vácuo, colisões e finos
-    ├── renderer.js    # Engine pseudo-3D: túneis, chuva, linha de recorde, reflexos e FX
-    └── game.js        # Loop principal, setores, física, controles, estados e HUD
+    ├── config.js      # Física (~180 km/h), 10 arquétipos de veículos e 4 atmosferas do Arizona
+    ├── audio.js       # Motor procedural, acústica de túnel, SFX e trilha de estrada
+    ├── road.js        # Geração infinita da rodovia, túneis de cânion e cenários do deserto
+    ├── traffic.js     # Tráfego inteligente com 10 modelos, frenagem, vácuo e ultrapassagens
+    ├── renderer.js    # Engine pseudo-3D: Monument Valley, 10 veículos, Nomad '86 e câmera de capô
+    └── game.js        # Loop principal, intro RPG com Ben, câmera 1ª/3ª, setores, controles e HUD
 ```
