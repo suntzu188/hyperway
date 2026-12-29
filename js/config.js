@@ -2,7 +2,7 @@
   window.Hyperway = window.Hyperway || {};
 
   const Config = {
-    VERSION: "0.1",
+    VERSION: "0.2",
 
     // Road geometry & projection
     ROAD_HALF_WIDTH: 1200,      // Total road width = 2400 world units (4 lanes x 600)
@@ -11,13 +11,15 @@
     SEGMENT_LENGTH: 200,
     RING_SIZE: 360,             // Ring buffer size (constant memory forever)
     DRAW_DISTANCE: 185,
-    CAMERA_HEIGHT: 1060,
+    CAMERA_HEIGHT: 680,
     PLAYER_Z_OFFSET: 1080,      // Distance from camera to player car
-    BASE_FOV: 96,
-    BOOST_FOV: 112,
+    PLAYER_WIDTH: 380,          // World units (matches 1:1 with visual supercar width)
+    PLAYER_LENGTH: 440,
+    BASE_FOV: 78,
+    BOOST_FOV: 92,
     FOG_DENSITY: 3.4,
 
-    // Speed & physics (world units / second; 1 km/h ≈ 30 world units/s)
+    // Speed & physics (world units / second; 1 km/h = 30 world units/s)
     UNITS_PER_KMH: 30,
     BASE_MAX_SPEED: 7800,       // ~260 km/h
     BOOST_MAX_SPEED: 10650,     // ~355 km/h
@@ -26,21 +28,29 @@
     AUTO_ACCEL_RATE: 1750,      // Gentle automatic momentum
     BRAKE_RATE: 7400,
     COAST_DECEL: 1150,
-    OFFROAD_DECEL: 4400,
-    OFFROAD_LIMIT: 1.04,
-    MAX_PLAYER_X: 1.32,
+    OFFROAD_DECEL: 4800,
+    OFFROAD_MAX_SPEED: 3500,    // ~117 km/h cap off-road
+    OFFROAD_LIMIT: 1.02,
+    MAX_PLAYER_X: 1.12,
 
     // Steering
     STEER_ACCEL: 8.6,
     STEER_MAX_VEL: 2.35,
     STEER_DAMPING: 9.2,
-    CENTRIFUGAL: 0.36,
+    CENTRIFUGAL: 0.40,
 
-    // Nitro
+    // Nitro & Slipstream (Drafting)
     NITRO_MAX: 100,
     NITRO_DRAIN: 30,            // per second
     NITRO_PASSIVE_REGEN: 4.5,   // per second
+    NITRO_DRAFT_REGEN: 14.0,    // per second while drafting
     NITRO_NEAR_MISS_GAIN: 17,
+    NITRO_SECTOR_GAIN: 15,
+    NITRO_UNLOCK_THRESHOLD: 16, // Hysteresis threshold after hitting 0
+    DRAFT_MIN_DZ: 420,
+    DRAFT_MAX_DZ: 2150,
+    DRAFT_MAX_DX: 0.24,
+    DRAFT_MIN_KMH: 130,
 
     // Scoring & combo
     COMBO_MAX: 10,
@@ -48,15 +58,15 @@
     NEAR_MISS_MIN_KMH: 125,
     NEAR_MISS_BASE_PTS: 150,
 
-    // Distance scaling: world units to meters (1000 units = 100 m)
-    UNITS_PER_METER: 10,
+    // Distance scaling: 1 km/h = 30 units/s -> 1 m/s (3.6 km/h) = 108 units/s
+    UNITS_PER_METER: 108,
 
-    // Atmosphere cycle (every 2.2 km per transition block)
-    ATMOSPHERE_CYCLE_KM: 2.2,
+    // Atmosphere cycle (every 1.8 km per mood -> ~25-35s at highway speed)
+    ATMOSPHERE_CYCLE_KM: 1.8,
 
     ATMOSPHERES: [
       {
-        name: "POR DO SOL",
+        name: "PÔR DO SOL",
         skyTop: [22, 16, 56],
         skyMid: [118, 42, 98],
         skyHorizon: [255, 134, 72],
@@ -81,7 +91,7 @@
         headlightAlpha: 0.22
       },
       {
-        name: "CREPUSCULO",
+        name: "CREPÚSCULO",
         skyTop: [10, 14, 46],
         skyMid: [42, 26, 92],
         skyHorizon: [148, 56, 138],
@@ -157,36 +167,36 @@
       }
     ],
 
-    // Vehicle archetypes
+    // Vehicle archetypes (world dimensions, 1 lane = 600 world units, 1:1 visual & hitbox)
     VEHICLES: {
       sedan: {
-        width: 265,
-        height: 155,
-        length: 410,
+        width: 370,
+        height: 225,
+        length: 440,
         minSpeed: 2300,
         maxSpeed: 3700,
         colors: ["#e8edf7", "#4ea8ff", "#ff6b6b", "#9b8cff", "#3bd9b6", "#f4b942"]
       },
       coupe: {
-        width: 260,
-        height: 132,
-        length: 400,
+        width: 365,
+        height: 190,
+        length: 430,
         minSpeed: 3400,
         maxSpeed: 4900,
         colors: ["#ff2e63", "#2cf6ff", "#ffd166", "#ff7f11", "#b5ff3b", "#ffffff"]
       },
       suv: {
-        width: 295,
-        height: 196,
-        length: 455,
+        width: 410,
+        height: 275,
+        length: 480,
         minSpeed: 2100,
         maxSpeed: 3300,
         colors: ["#d8dee9", "#2a9d8f", "#5e60ce", "#c44536", "#6c757d"]
       },
       truck: {
-        width: 345,
-        height: 315,
-        length: 760,
+        width: 460,
+        height: 415,
+        length: 800,
         minSpeed: 1650,
         maxSpeed: 2550,
         colors: ["#f1f5f9", "#e0e7ff", "#fde68a", "#cbd5e1"]

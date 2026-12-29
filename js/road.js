@@ -25,64 +25,87 @@
       this.currentY = 0;
       this.currentCurve = 0;
       this.planQueue = [];
+      this._atmoCache = null;
+      this._atmoCacheKey = "";
       this.reset();
     }
 
     reset() {
       this.segments = [];
       this.generatedIndex = 0;
+      this.plannedSegments = 0;
+      this.nextTunnelAt = 96;
       this.currentY = 0;
       this.currentCurve = 0;
       this.planQueue = [];
+      this._atmoCache = null;
+      this._atmoCacheKey = "";
 
       // Start with a clean straight launch runway
-      this.enqueueSection(36, 0, 0);
-      this.enqueueSection(50, 1.4, 240);
-      this.enqueueSection(42, 0, -180);
+      this.enqueueSection(36, 0, 0, false);
+      this.enqueueSection(50, 1.4, 240, false);
+      this.enqueueSection(42, 0, -180, false);
 
       for (let i = 0; i < Config.RING_SIZE; i++) {
         this.segments.push(this.buildNextSegment());
       }
     }
 
-    enqueueSection(length, targetCurve, targetHillDelta) {
+    enqueueSection(length, targetCurve, targetHillDelta, isTunnel) {
+      const enter = Math.max(10, Math.floor(length * 0.25));
+      const hold = Math.max(10, Math.floor(length * 0.5));
+      const leave = Math.max(10, Math.floor(length * 0.25));
+      this.plannedSegments += enter + hold + leave;
       this.planQueue.push({
-        enter: Math.max(10, Math.floor(length * 0.25)),
-        hold: Math.max(10, Math.floor(length * 0.5)),
-        leave: Math.max(10, Math.floor(length * 0.25)),
+        enter,
+        hold,
+        leave,
         step: 0,
         startCurve: this.currentCurve,
         curve: targetCurve,
         startY: 0,
-        hillDelta: targetHillDelta
+        hillDelta: targetHillDelta,
+        isTunnel: !!isTunnel
       });
     }
 
     scheduleRandomSection() {
+      // Smoothly bias future elevation deltas toward 0 so the road never drifts off or steps abruptly
+      const returnBias = Math.max(-900, Math.min(900, -this.currentY * 0.45));
+
+      // Periodically schedule a dramatic Highway Tunnel (30-36 segments, straight or gentle curve)
+      if (this.plannedSegments >= this.nextTunnelAt) {
+        const len = 30 + Math.floor(Math.random() * 7);
+        const gentleCurve = (Math.random() < 0.45) ? 0 : (Math.random() - 0.5) * 1.1;
+        this.enqueueSection(len, gentleCurve, returnBias * 0.35, true);
+        this.nextTunnelAt = this.plannedSegments + 180 + Math.floor(Math.random() * 61);
+        return;
+      }
+
       const r = Math.random();
       if (r < 0.22) {
         // Fast straight with optional crest
         const len = 34 + Math.floor(Math.random() * 26);
-        const hill = Math.random() < 0.5 ? (Math.random() - 0.5) * 900 : 0;
-        this.enqueueSection(len, 0, hill);
+        const hill = (Math.random() < 0.5 ? (Math.random() - 0.5) * 900 : 0) + returnBias;
+        this.enqueueSection(len, 0, hill, false);
       } else if (r < 0.58) {
         // Sweeping single curve
         const dir = Math.random() < 0.5 ? -1 : 1;
         const intensity = 1.1 + Math.random() * 2.2;
         const len = 46 + Math.floor(Math.random() * 32);
-        const hill = (Math.random() - 0.45) * 1100;
-        this.enqueueSection(len, dir * intensity, hill);
+        const hill = (Math.random() - 0.45) * 1100 + returnBias;
+        this.enqueueSection(len, dir * intensity, hill, false);
       } else if (r < 0.84) {
         // S-curve combo
         const dir = Math.random() < 0.5 ? -1 : 1;
         const intensity = 1.5 + Math.random() * 1.9;
-        this.enqueueSection(36 + Math.floor(Math.random() * 18), dir * intensity, 450);
-        this.enqueueSection(36 + Math.floor(Math.random() * 18), -dir * intensity, -450);
+        this.enqueueSection(36 + Math.floor(Math.random() * 18), dir * intensity, 450 + returnBias * 0.5, false);
+        this.enqueueSection(36 + Math.floor(Math.random() * 18), -dir * intensity, -450 + returnBias * 0.5, false);
       } else {
         // Dramatic rolling hill
         const len = 40 + Math.floor(Math.random() * 22);
-        this.enqueueSection(len, (Math.random() - 0.5) * 1.4, 1450);
-        this.enqueueSection(len, (Math.random() - 0.5) * 1.2, -1450);
+        this.enqueueSection(len, (Math.random() - 0.5) * 1.4, 1450 + returnBias * 0.5, false);
+        this.enqueueSection(len, (Math.random() - 0.5) * 1.2, -1450 + returnBias * 0.5, false);
       }
     }
 
@@ -114,23 +137,22 @@
         y = easeInOut(sec.startY, sec.startY + sec.hillDelta, (sec.step / total));
       }
 
+      const isTunnel = !!sec.isTunnel;
       sec.step++;
       if (sec.step >= total) {
         this.planQueue.shift();
       }
 
-      // Gently re-center road elevation so it never drifts absurdly far
-      if (this.planQueue.length === 0) {
-        y *= 0.92;
-      }
-
       this.currentCurve = curve;
       this.currentY = y;
-      return { curve, y };
+      return { curve, y, isTunnel };
     }
 
-    createPropsForSegment(idx, curve) {
+    createPropsForSegment(idx, curve, isTunnel) {
       const props = [];
+
+      // Skip outdoor roadside props inside tunnels
+      if (isTunnel) return props;
 
       // Overhead highway gantries every 42 segments
       if (idx > 12 && idx % 42 === 0) {
@@ -156,10 +178,11 @@
         props.push({ type: "tree", side: 1, offset: dist + 0.08 });
       }
 
-      // Distant glowing billboards occasionally
+      // Distant glowing billboards occasionally (4 distinct arcade sign variants)
       if (idx > 18 && idx % 29 === 0) {
         const side = (idx % 58 === 0) ? -1 : 1;
-        props.push({ type: "billboard", side, offset: side * 1.56 });
+        const variant = Math.floor(idx / 29) % 4;
+        props.push({ type: "billboard", side, offset: side * 1.56, variant });
       }
 
       return props;
@@ -179,8 +202,9 @@
         y1,
         y2: next.y,
         curve: next.curve,
+        isTunnel: next.isTunnel,
         light: Math.floor(idx / 2) % 2 === 0,
-        props: this.createPropsForSegment(idx, next.curve),
+        props: this.createPropsForSegment(idx, next.curve, next.isTunnel),
         cars: [],
         p1: null,
         p2: null,
@@ -205,8 +229,9 @@
     }
 
     getSegmentByZ(z) {
-      const idx = Math.floor(Math.max(0, z) / Config.SEGMENT_LENGTH);
-      return this.getSegmentByIndex(idx) || this.segments[0];
+      if (z < 0) return null;
+      const idx = Math.floor(z / Config.SEGMENT_LENGTH);
+      return this.getSegmentByIndex(idx);
     }
 
     sampleY(z) {
@@ -225,10 +250,17 @@
       // Hold each mood cleanly for ~68% of the window, smoothly crossfade in the last 32%
       const t = rawT < 0.68 ? 0 : (rawT - 0.68) / 0.32;
       const st = 0.5 - Math.cos(t * Math.PI) * 0.5;
+
+      const qSt = Math.round(st * 256);
+      const cacheKey = `${i0}:${qSt}`;
+      if (this._atmoCache && this._atmoCacheKey === cacheKey) {
+        return this._atmoCache;
+      }
+
       const a = list[i0];
       const b = list[i1];
 
-      return {
+      const atmo = {
         name: st < 0.5 ? a.name : b.name,
         skyTop: lerpColor(a.skyTop, b.skyTop, st),
         skyMid: lerpColor(a.skyMid, b.skyMid, st),
@@ -253,6 +285,10 @@
         lampLight: lerp(a.lampLight, b.lampLight, st),
         headlightAlpha: lerp(a.headlightAlpha, b.headlightAlpha, st)
       };
+
+      this._atmoCache = atmo;
+      this._atmoCacheKey = cacheKey;
+      return atmo;
     }
   }
 

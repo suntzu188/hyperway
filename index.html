@@ -2,8 +2,12 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Hyperway v0.1 — Corrida Infinita</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#070914">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Hyperway v0.2 — Corrida Infinita</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -19,7 +23,7 @@
         </div>
         <div class="hud-row">
           <div class="hud-card mini-card">
-            <div class="hud-label">DISTANCIA</div>
+            <div class="hud-label">DISTÂNCIA</div>
             <div id="hudDistance" class="hud-value-sm">0.00 km</div>
           </div>
           <div class="hud-card mini-card">
@@ -39,25 +43,49 @@
             <div id="comboBarFill" class="combo-bar-fill"></div>
           </div>
         </div>
-        <div id="atmospherePill" class="atmosphere-pill">POR DO SOL</div>
+        <div id="atmospherePill" class="atmosphere-pill">PÔR DO SOL</div>
       </div>
 
       <div class="hud-top-right">
-        <span class="version-badge">v0.1</span>
+        <span class="version-badge">v0.2</span>
         <button id="btnAudio" class="icon-btn" type="button" title="Som (M)" aria-label="Alternar som">
-          <span id="audioIcon">SOM ON</span>
+          <svg id="iconAudioOn" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="iconAudioOff" class="hidden" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
         </button>
         <button id="btnPause" class="icon-btn" type="button" title="Pausar (P)" aria-label="Pausar jogo">
-          <span>II</span>
+          <svg id="iconPause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4.5" height="16" rx="1.2"></rect>
+            <rect x="13.5" y="4" width="4.5" height="16" rx="1.2"></rect>
+          </svg>
+          <svg id="iconPlay" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4"></polygon>
+          </svg>
         </button>
       </div>
 
       <div class="hud-bottom-right">
-        <div id="overdriveTag" class="overdrive-tag hidden">NITRO OVERDRIVE</div>
+        <div class="hud-tags">
+          <div id="draftTag" class="draft-tag hidden">VÁCUO</div>
+          <div id="overdriveTag" class="overdrive-tag hidden">NITRO OVERDRIVE</div>
+        </div>
         <div class="speed-card">
           <div class="speed-row">
             <span id="hudSpeed" class="speed-value">0</span>
             <span class="speed-unit">KM/H</span>
+          </div>
+          <div id="rpmBar" class="rpm-bar" aria-hidden="true">
+            <span class="rpm-seg"></span><span class="rpm-seg"></span><span class="rpm-seg"></span><span class="rpm-seg"></span>
+            <span class="rpm-seg"></span><span class="rpm-seg"></span><span class="rpm-seg"></span><span class="rpm-seg"></span>
+            <span class="rpm-seg"></span><span class="rpm-seg"></span><span class="rpm-seg"></span>
+            <span class="rpm-seg"></span><span class="rpm-seg"></span><span class="rpm-seg"></span>
           </div>
           <div class="nitro-wrap">
             <div class="nitro-header">
@@ -83,7 +111,7 @@
     <div id="menuOverlay" class="overlay">
       <div class="menu-panel">
         <div class="title-top">
-          <span class="version-badge hero-badge">v0.1</span>
+          <span class="version-badge hero-badge">v0.2</span>
           <span class="tagline">ARCADE ENDLESS HIGHWAY</span>
         </div>
         <h1 class="game-title">HYPERWAY</h1>
@@ -132,7 +160,7 @@
     <div id="pauseOverlay" class="overlay hidden">
       <div class="modal-panel">
         <div class="modal-kicker">PAUSADO</div>
-        <h2 class="modal-title">HYPERWAY <span class="version-inline">v0.1</span></h2>
+        <h2 class="modal-title">HYPERWAY <span class="version-inline">v0.2</span></h2>
         <div class="modal-actions">
           <button id="btnResume" class="primary-btn" type="button">CONTINUAR</button>
           <button id="btnRestartPause" class="secondary-btn" type="button">REINICIAR</button>
@@ -145,7 +173,7 @@
     <div id="gameOverOverlay" class="overlay hidden">
       <div class="modal-panel gameover-panel">
         <div id="newRecordBadge" class="record-badge hidden">NOVO RECORDE!</div>
-        <div class="modal-kicker danger-kicker">COLISAO</div>
+        <div class="modal-kicker danger-kicker">COLISÃO</div>
         <h2 class="modal-title">FIM DE CORRIDA</h2>
 
         <div class="stats-grid">
@@ -154,15 +182,15 @@
             <span id="goScore" class="stat-val">0</span>
           </div>
           <div class="stat-box">
-            <span class="stat-label">DISTANCIA</span>
+            <span class="stat-label">DISTÂNCIA</span>
             <span id="goDistance" class="stat-val">0.00 km</span>
           </div>
           <div class="stat-box">
-            <span class="stat-label">VEL. MAX</span>
+            <span class="stat-label">VEL. MÁX.</span>
             <span id="goTopSpeed" class="stat-val">0 km/h</span>
           </div>
           <div class="stat-box">
-            <span class="stat-label">MAX COMBO</span>
+            <span class="stat-label">MÁX. COMBO</span>
             <span id="goMaxCombo" class="stat-val">x1</span>
           </div>
           <div class="stat-box">
@@ -190,7 +218,7 @@
         <button id="touchRight" class="touch-btn" type="button" aria-label="Direita">▶</button>
       </div>
       <div class="touch-right">
-        <button id="touchBrake" class="touch-btn touch-brake" type="button" aria-label="Frear">FREIO</button>
+        <button id="touchBrake" class="touch-btn touch-brake" type="button" aria-label="Frear">FREAR</button>
         <button id="touchNitro" class="touch-btn touch-nitro" type="button" aria-label="Nitro">NITRO</button>
       </div>
     </div>
